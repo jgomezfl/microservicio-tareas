@@ -1,0 +1,57 @@
+services:
+  api:
+    build: .
+    container_name: fastapi_service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=rpc://
+    networks:
+      - tasknet
+    volumes:
+      - ./app:/app
+
+  mongo:
+    image: mongo:6
+    container_name: mongo_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - tasknet
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # UI de RabbitMQ: http://localhost:15672
+    networks:
+      - tasknet
+
+  worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A worker.celery_app worker --loglevel=info
+    depends_on:
+      - rabbitmq
+      - mongo
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=rpc://
+    networks:
+      - tasknet
+    volumes:
+      - ./app:/app
+
+networks:
+  tasknet:
+
+volumes:
+  mongo_data:
